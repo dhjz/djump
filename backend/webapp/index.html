@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>内网代理服务</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 13px; transition: background-color 0.3s, color 0.3s; height: 100vh; overflow: hidden; }
+    body.light { background-color: #f5f7fa; color: #2d3748; }
+    body.dark { background-color: #0a0e27; color: #e0e6ed; }
+    .login-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; align-items: center; background-color: rgba(0,0,0,0.8); z-index: 1000; }
+    .login-box { padding: 20px; border-radius: 8px; width: 300px; }
+    .light .login-box { background-color: #fff; border: 1px solid #e2e8f0; }
+    .dark .login-box { background: linear-gradient(135deg, #1a1f3a 0%, #0d1121 100%); border: 1px solid #2d3748; }
+    .login-box h2 { text-align: center; margin-bottom: 15px; font-size: 18px; font-weight: 600; }
+    .light .login-box h2 { color: #3b82f6; }
+    .dark .login-box h2 { color: #60a5fa; }
+    .form-group { margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+    .form-group label { display: inline-block; margin-bottom: 0; font-weight: 500; font-size: 12px; white-space: nowrap; min-width: 60px; }
+    .light .form-group label { color: #64748b; }
+    .dark .form-group label { color: #94a3b8; }
+    .form-group input, .form-group select { flex: 1; padding: 6px 10px; border: 1px solid #cbd5e0; border-radius: 4px; font-size: 13px; transition: all 0.3s; }
+    .light .form-group input, .light .form-group select { background-color: #fff; color: #2d3748; border-color: #cbd5e0; }
+    .dark .form-group input, .dark .form-group select { background-color: #0d1121; color: #e0e6ed; border-color: #2d3748; }
+    .form-group input:focus, .form-group select:focus { outline: none; border-color: #3b82f6; }
+    .btn { padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; font-weight: 500; transition: all 0.3s; }
+    .btn-primary { background-color: #3b82f6; color: #fff; }
+    .btn-primary:hover { background-color: #2563eb; }
+    .btn-danger { background-color: #ef4444; color: #fff; padding: 4px 10px; font-size: 12px; }
+    .btn-danger:hover { background-color: #dc2626; }
+    .btn-success { background-color: #22c55e; color: #fff; padding: 4px 10px; font-size: 12px; }
+    .btn-success:hover { background-color: #16a34a; }
+    .main-container { display: flex; flex-direction: column; height: 100vh; padding: 10px; gap: 8px; }
+    .top-section { display: flex; gap: 8px; flex-shrink: 0; }
+    .config-panel { flex: 1; padding: 10px; border-radius: 6px; }
+    .light .config-panel { background-color: #fff; border: 1px solid #e2e8f0; }
+    .dark .config-panel { background: linear-gradient(135deg, #1a1f3a 0%, #0d1121 100%); border: 1px solid #2d3748; }
+    .config-panel h2 { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+    .light .config-panel h2 { color: #3b82f6; }
+    .dark .config-panel h2 { color: #60a5fa; }
+    .form-row { display: flex; gap: 8px; margin-bottom: 8px; }
+    .form-row .form-group { flex: 1; margin-bottom: 0; }
+    .active-section { padding: 10px; border-radius: 6px; flex-shrink: 0; display: flex; align-items: center; gap: 15px; }
+    .light .active-section { background-color: #dbeafe; border: 1px solid #3b82f6; }
+    .dark .active-section { background: linear-gradient(135deg, #1e3a5f 0%, #0d1f3c 100%); border: 1px solid #3b82f6; }
+    .active-info { flex: 1; display: flex; align-items: center; gap: 15px; }
+    .active-name { font-size: 15px; font-weight: 600; }
+    .light .active-name { color: #1e40af; }
+    .dark .active-name { color: #60a5fa; }
+    .active-details { font-size: 12px; }
+    .light .active-details { color: #64748b; }
+    .dark .active-details { color: #94a3b8; }
+    .proxy-links { display: flex; gap: 8px; }
+    .proxy-link { padding: 6px 12px; background-color: #3b82f6; color: #fff; text-decoration: none; border-radius: 4px; font-size: 12px; font-weight: 500; transition: all 0.3s; }
+    .proxy-link:hover { background-color: #2563eb; }
+    .btn-small { padding: 4px 8px; font-size: 11px; }
+    .btn-link { background-color: #64748b; color: #fff; text-decoration: none; }
+    .btn-link:hover { background-color: #475569; }
+    .sites-section { flex: 1; padding: 10px; border-radius: 6px; overflow-y: auto; }
+    .light .sites-section { background-color: #fff; border: 1px solid #e2e8f0; }
+    .dark .sites-section { background: linear-gradient(135deg, #1a1f3a 0%, #0d1121 100%); border: 1px solid #2d3748; }
+    .sites-section h2 { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+    .light .sites-section h2 { color: #3b82f6; } 
+    .dark .sites-section h2 { color: #60a5fa; }
+    .site-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; }
+    .site-item { padding: 10px; border-radius: 6px; border: 1px solid #e2e8f0; cursor: pointer; transition: all 0.3s; }
+    .light .site-item { background-color: #f8fafc; border-color: #e2e8f0; }
+    .dark .site-item { background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); border-color: #2d3748; }
+    .site-item:hover { transform: translateY(-1px); border-color: #3b82f6; }
+    .site-item.active { border-color: #3b82f6; }
+    .light .site-item.active { background-color: #dbeafe; }
+    .dark .site-item.active { background: linear-gradient(135deg, #1e3a5f 0%, #0d1f3c 100%); }
+    .site-item-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .site-item h3 { font-size: 15px; font-weight: 600; }
+    .site-item p { font-size: 14px; margin-bottom: 3px; }
+    .light .site-item p { color: #64748b; }
+    .dark .site-item p { color: #94a3b8; }
+    .site-item .actions { display: flex; gap: 6px; margin-top: 6px; }
+    .status-badge { display: inline-block; padding: 2px 6px; border-radius: 10px; font-size: 10px; font-weight: 500; }
+    .status-active { background-color: #3b82f6; color: #fff; }
+    .status-inactive { background-color: #cbd5e0; color: #64748b; }
+    .dark .status-inactive { background-color: #2d3748; color: #94a3b8; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .header h1 { font-size: 20px; font-weight: 700; }
+    .light .header h1 { color: #1e40af; }
+    .dark .header h1 { color: #60a5fa; }
+    .header-actions { display: flex; gap: 8px; align-items: center; }
+    .theme-toggle { cursor: pointer; padding: 6px 12px; border: 1px solid #e2e8f0; border-radius: 4px; font-size: 13px; transition: all 0.3s; }
+    .light .theme-toggle { background-color: #fff; color: #2d3748; border-color: #e2e8f0; }
+    .dark .theme-toggle { background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); color: #e0e6ed; border-color: #2d3748; }
+    .theme-toggle:hover { border-color: #3b82f6; }
+    .empty-state { text-align: center; padding: 30px 20px; }
+    .light .empty-state { color: #94a3b8; }
+    .dark .empty-state { color: #64748b; }
+    .empty-state svg { width: 50px; height: 50px; margin-bottom: 10px; opacity: 0.3; }
+  </style>
+</head>
+<body>
+  <div id="app" :class="theme">
+    <div class="login-overlay" v-if="!isLoggedIn">
+      <div class="login-box">
+        <h2>登录</h2>
+        <div class="form-group">
+          <label>密码</label>
+          <input type="password" v-model="loginPassword" @keyup.enter="login" placeholder="请输入密码">
+        </div>
+        <button class="btn btn-primary" style="width: 100%" @click="login">登录</button>
+      </div>
+    </div>
+
+    <div class="main-container" v-else>
+      <div class="header">
+        <h1>内网代理服务</h1>
+        <div class="header-actions">
+          <button class="theme-toggle" @click="toggleTheme">{{ theme === 'light' ? '🌙' : '☀️' }}</button>
+          <button class="btn btn-danger" @click="logout" v-if="isLoggedIn">退出</button>
+        </div>
+      </div>
+
+      <div class="top-section">
+        <div class="config-panel">
+          <h2>系统配置</h2>
+          <div class="form-row">
+            <div class="form-group">
+              <label>HTTP 端口</label>
+              <input type="number" v-model.number="config.httpPort" placeholder="8080">
+            </div>
+            <div class="form-group">
+              <label>HTTPS 端口</label>
+              <input type="number" v-model.number="config.httpsPort" placeholder="8443">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>证书域名</label>
+              <input type="text" v-model="config.domain" placeholder="localhost">
+            </div>
+            <div class="form-group"><p style="margin-top: 8px; font-size: 11px; color: #64748b;">注意：修改端口或域名后需要重启服务</p></div>
+          </div>
+          <button class="btn btn-primary" style="width: 100%" @click="saveConfig">保存配置</button>
+        </div>
+
+        <div class="config-panel">
+          <h2>{{ isEditing ? '编辑站点' : '添加站点' }}</h2>
+          <div class="form-row">
+            <div class="form-group">
+              <label>站点名称</label>
+              <input type="text" v-model="newSite.name" placeholder="名称">
+            </div>
+            <div class="form-group">
+              <label>IP 地址</label>
+              <input type="text" v-model="newSite.ip" placeholder="IP">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>端口</label>
+              <input type="number" v-model.number="newSite.port" placeholder="端口">
+            </div>
+            <div class="form-group">
+              <label>协议</label>
+              <select v-model="newSite.scheme">
+                <option value="http">HTTP</option>
+                <option value="https">HTTPS</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <button class="btn btn-primary" style="flex: 1" @click="addSite">添加</button>
+            <button class="btn btn-success" style="flex: 1" @click="saveSite" :disabled="!isEditing">保存</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="active-section" v-if="config.activeSiteName">
+        <div class="active-info">
+          <div class="active-name">当前激活服务: {{ config.activeSiteName }}</div>
+          <div class="active-details">{{ getActiveSiteInfo() }}</div>
+        </div>
+        <div class="proxy-links">
+          <a :href="'http://' + currentDomain + ':' + config.httpPort + '/auth?token=' + token" target="_blank" class="proxy-link">HTTP:{{ config.httpPort }}</a>
+          <a :href="'https://' + currentDomain + ':' + config.httpsPort + '/auth?token=' + token" target="_blank" class="proxy-link">HTTPS:{{ config.httpsPort }}</a>
+        </div>
+      </div>
+
+      <div class="sites-section">
+        <h2>站点列表</h2>
+        <div class="site-list" v-if="sites.length > 0">
+          <div class="site-item" :class="{ active: site.name === config.activeSiteName }" v-for="site in sites" :key="site.name" @click="editSite(site)">
+            <div class="site-item-header">
+              <h3>{{ site.name }}</h3>
+              <span class="status-badge" :class="site.name === config.activeSiteName ? 'status-active' : 'status-inactive'">
+                {{ site.name === config.activeSiteName ? '已激活' : '未激活' }}
+              </span>
+            </div>
+            <p>{{ site.ip }}:{{ site.port }} ({{ site.scheme }})</p>
+            <div class="actions" @click.stop>
+              <button class="btn btn-success" @click="activateSite(site.name)">激活</button>
+              <button class="btn btn-danger" @click="deleteSite(site.name)">删除</button>
+              <button class="btn" v-if="site.ip !== '127.0.0.1'" @click="goSite(site)">访问</button>
+            </div>
+          </div>
+        </div>
+        <div class="empty-state" v-else>
+          <svg viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.73l-1.29-.52c-.28-.11-.57-.17-.86-.17-.47 0-.92.18-1.26.5l-1.07.98c-.87-.45-1.61-1.08-2.19-1.86l.98-1.07c.32-.34.5-.79.5-1.26 0-.29-.06-.58-.17-.86l-.52-1.29c-.34-.9-.92-1.64-1.73-1.9-.5-.16-1.02-.25-1.56-.25-.55 0-1.07.09-1.56.25-.81.26-1.39 1-1.73 1.9l-.52 1.29c-.11.28-.17.57-.17.86 0 .47.18.92.5 1.26l.98 1.07c-.78.58-1.41 1.32-1.86 2.19l-1.07-.98c-.34-.32-.79-.5-1.26-.5-.29 0-.58.06-.86.17l-1.29.52c-.9.34-1.64.92-1.9 1.73-.16.5-.25 1.02-.25 1.56 0 .55.09 1.07.25 1.56.26.81 1 1.39 1.73 1.9l1.29.52c.28.11.57.17.86.17.47 0 .92-.18 1.26-.5l1.07-.98c.58.78 1.32 1.41 1.86 2.19l-.98 1.07c-.32.34-.5.79-.5 1.26 0 .29.06.58.17.86l.52 1.29c.34.9.92 1.64 1.73 1.9.5.16 1.02.25 1.56.25.55 0 1.07-.09 1.56-.25.81-.26 1.39-1 1.73-1.9l.52-1.29c.11-.28.17-.57.17-.86 0-.47-.18-.92-.5-1.26l-.98-1.07c.78-.58 1.41-1.32 1.86-2.19l1.07.98c.34.32.79.5 1.26.5.29 0 .58-.06.86-.17l1.29-.52c.9-.34 1.64-.92 1.9-1.73.16-.5.25-1.02.25-1.56 0-.55-.09-1.07-.25-1.56-.26-.81-1-1.39-1.73-1.9l-1.29-.52c-.28-.11-.57-.17-.86-.17-.47 0-.92.18-1.26.5l-1.07.98c-.58-.78-1.32-1.41-1.86-2.19l.98-1.07c.32-.34.5-.79.5-1.26 0-.29-.06-.58-.17-.86l-.52-1.29c-.34-.9-.92-1.64-1.73-1.9-.5-.16-1.02-.25-1.56-.25-.55 0-1.07.09-1.56.25-.81.26-1.39 1-1.73 1.9z"/>
+          </svg>
+          <p>暂无站点</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="static/vue.global.prod.min.js"></script>
+  <script>
+    const { createApp } = Vue;
+
+    createApp({
+      data() {
+        return {
+          isLoggedIn: false,
+          token: localStorage.getItem('proxy_token') || '',
+          loginPassword: '',
+          theme: localStorage.getItem('proxy_theme') || 'light',
+          config: {
+            httpPort: 8080,
+            httpsPort: 8443,
+            activeSiteName: '',
+            domain: 'localhost'
+          },
+          currentDomain: window.location.hostname,
+          newSite: {
+            name: '',
+            ip: '',
+            port: 3000,
+            scheme: 'http'
+          },
+          editingSite: null,
+          isEditing: false,
+          sites: []
+        };
+      },
+      mounted() {
+        this.currentDomain = window.location.hostname;
+        if (this.token) {
+          this.isLoggedIn = true;
+          this.loadConfig();
+          this.loadSites();
+        }
+        document.body.className = this.theme;
+      },
+      methods: {
+        getActiveSiteInfo() {
+          const site = this.sites.find(s => s.name === this.config.activeSiteName);
+          if (site) {
+            return `${site.ip}:${site.port} (${site.scheme})`;
+          }
+          return '';
+        },
+        async login() {
+          try {
+            const response = await fetch('/api/login', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ password: this.loginPassword })
+            });
+            const data = await response.json();
+            if (data.token) {
+              this.token = data.token;
+              localStorage.setItem('proxy_token', data.token);
+              document.cookie = `proxy_token=${data.token}; path=/`;
+              this.isLoggedIn = true;
+              this.loadConfig();
+              this.loadSites();
+            } else {
+              alert('密码错误');
+            }
+          } catch (error) {
+            alert('登录失败: ' + error.message);
+          }
+        },
+        async loadConfig() {
+          try {
+            const response = await fetch('/api/config?token=' + this.token);
+            if (response.ok) {
+              this.config = await response.json();
+            }
+          } catch (error) {
+            console.error('加载配置失败:', error);
+          }
+        },
+        async saveConfig() {
+          try {
+            const response = await fetch('/api/config?token=' + this.token, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(this.config)
+            });
+            if (response.ok) {
+              alert('配置保存成功');
+            } else {
+              alert('配置保存失败');
+            }
+          } catch (error) {
+            alert('配置保存失败: ' + error.message);
+          }
+        },
+        async loadSites() {
+          try {
+            const response = await fetch('/api/sites?token=' + this.token);
+            if (response.ok) {
+              this.sites = await response.json();
+            }
+          } catch (error) {
+            console.error('加载站点失败:', error);
+          }
+        },
+        async addSite() {
+          if (!this.newSite.name || !this.newSite.ip || !this.newSite.port) {
+            alert('请填写完整的站点信息');
+            return;
+          }
+          
+          const siteKey = `${this.newSite.scheme}://${this.newSite.ip}:${this.newSite.port}`;
+          const exists = this.sites.some(site => 
+            `${site.scheme}://${site.ip}:${site.port}` === siteKey
+          );
+          
+          if (exists) {
+            alert(`站点 ${siteKey} 已存在`);
+            return;
+          }
+          
+          try {
+            const response = await fetch('/api/sites/add?token=' + this.token, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(this.newSite)
+            });
+            if (response.ok) {
+              this.newSite = { name: '', ip: '', port: 3000, scheme: 'http' };
+              this.loadSites();
+            } else {
+              alert('添加站点失败');
+            }
+          } catch (error) {
+            alert('添加站点失败: ' + error.message);
+          }
+        },
+        async deleteSite(name) {
+          if (!confirm('确定要删除站点 "' + name + '" 吗?')) {
+            return;
+          }
+          try {
+            const response = await fetch('/api/sites/delete?token=' + this.token, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ name })
+            });
+            if (response.ok) {
+              this.loadSites();
+            } else {
+              alert('删除站点失败');
+            }
+          } catch (error) {
+            alert('删除站点失败: ' + error.message);
+          }
+        },
+        async activateSite(name) {
+          try {
+            const response = await fetch('/api/sites/activate?token=' + this.token, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ name })
+            });
+            if (response.ok) {
+              this.loadConfig();
+            } else {
+              alert('激活站点失败');
+            }
+          } catch (error) {
+            alert('激活站点失败: ' + error.message);
+          }
+        },
+        editSite(site) {
+          this.editingSite = site;
+          this.isEditing = true;
+          this.newSite = { ...site };
+        },
+        async saveSite() {
+          if (!this.editingSite) return;
+          
+          const siteKey = `${this.newSite.scheme}://${this.newSite.ip}:${this.newSite.port}`;
+          const originalKey = `${this.editingSite.scheme}://${this.editingSite.ip}:${this.editingSite.port}`;
+          
+          if (siteKey !== originalKey) {
+            const exists = this.sites.some(site => 
+              `${site.scheme}://${site.ip}:${site.port}` === siteKey
+            );
+            
+            if (exists) {
+              alert(`站点 ${siteKey} 已存在`);
+              return;
+            }
+          }
+          
+          try {
+            const response = await fetch('/api/sites/delete?token=' + this.token, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ name: this.editingSite.name })
+            });
+            if (response.ok) {
+              const addResponse = await fetch('/api/sites/add?token=' + this.token, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(this.newSite)
+              });
+              if (addResponse.ok) {
+                this.isEditing = false;
+                this.editingSite = null;
+                this.newSite = { name: '', ip: '', port: 3000, scheme: 'http' };
+                this.loadSites();
+              } else {
+                alert('保存站点失败');
+              }
+            } else {
+              alert('保存站点失败');
+            }
+          } catch (error) {
+            alert('保存站点失败: ' + error.message);
+          }
+        },
+        copyToken() {
+          navigator.clipboard.writeText(this.token).then(() => {
+            alert('Token已复制到剪贴板');
+          }).catch(() => {
+            alert('复制失败，请手动复制');
+          });
+        },
+        goSite(site) {
+          const url = `${site.scheme}://${site.ip}:${site.port}`;
+          window.open(url, '_blank');
+        },
+        toggleTheme() {
+          this.theme = this.theme === 'light' ? 'dark' : 'light';
+          localStorage.setItem('proxy_theme', this.theme);
+          document.body.className = this.theme;
+        },
+        logout() {
+          if (!confirm('确定要退出登录吗？')) return;
+          this.token = '';
+          localStorage.removeItem('proxy_token');
+          document.cookie = 'proxy_token=; path=/; max-age=0';
+          this.isLoggedIn = false;
+          this.sites = [];
+        }
+      }
+    }).mount('#app');
+  </script>
+</body>
+</html>
