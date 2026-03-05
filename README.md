@@ -1,4 +1,4 @@
-# DJump - 内网Web服务代理
+# DJump - 内网Web服务代理 (简易web资产堡垒机)
 
 一个简易的内网Web服务代理工具，支持HTTP/HTTPS反向代理，通过Web界面管理站点。
 
